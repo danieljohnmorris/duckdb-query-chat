@@ -1,0 +1,27 @@
+{
+  "name": "duckdb-query-chat",
+  "version": "0.1.0",
+  "type": "module",
+  "private": false,
+  "description": "Chat with a dataset using natural language. DuckDB-WASM in the browser, Claude for NL→SQL. Bring your own Anthropic API key.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@duckdb/duckdb-wasm": "^1.29.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "author": "Daniel Morris",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danieljohnmorris/duckdb-query-chat.git"
+  }
+}

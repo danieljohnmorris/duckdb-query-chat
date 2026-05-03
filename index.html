@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DuckDB Query Chat — Starlink</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>DuckDB Query Chat</h1>
+      <p class="subtitle">
+        Ask questions in plain English about every Starlink satellite ever
+        launched. Claude turns your question into SQL, DuckDB-WASM runs it
+        against the data — all in your browser.
+      </p>
+    </header>
+
+    <main>
+      <section id="setup" class="card">
+        <label for="apikey">Anthropic API key (stored in localStorage, never leaves your browser):</label>
+        <input id="apikey" type="password" placeholder="sk-ant-..." autocomplete="off" />
+        <p class="hint">
+          Get a key at <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a>.
+          Each question costs roughly &lt;$0.01 with Claude Sonnet.
+        </p>
+      </section>
+
+      <section id="status" class="card">
+        <span id="status-text">Loading DuckDB...</span>
+      </section>
+
+      <section id="chat" class="card">
+        <div id="messages"></div>
+        <form id="chat-form">
+          <input
+            id="question"
+            type="text"
+            placeholder="e.g. how many Starlinks are still in orbit?"
+            autocomplete="off"
+            required
+            disabled
+          />
+          <button type="submit" disabled>Ask</button>
+        </form>
+        <div id="examples">
+          <strong>Try:</strong>
+          <button type="button" class="example">how many Starlinks are still in orbit?</button>
+          <button type="button" class="example">decay rate by year since 2020</button>
+          <button type="button" class="example">average operational lifetime in days</button>
+          <button type="button" class="example">top 10 launches by satellite count</button>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+        Source: <a href="https://planet4589.org/space/gcat/" target="_blank" rel="noopener">Jonathan McDowell's General Catalog of Artificial Space Objects</a>
+        (filtered to Starlink, ~12k rows). Engine: DuckDB-WASM. Model: Claude Sonnet 4.6.
+        Code: <a href="https://github.com/danieljohnmorris/duckdb-query-chat" target="_blank" rel="noopener">github.com/danieljohnmorris/duckdb-query-chat</a>.
+      </p>
+    </footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
