@@ -1,4 +1,4 @@
-import { initDuckDB, loadStarlinkData, getSchema, runSQL, rowCount } from './duckdb.js';
+import { initDuckDB, loadStarlinkData, setupSpeedtestView, getSchemas, runSQL, rowCount } from './duckdb.js';
 import { questionToSQL } from './llm.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -9,7 +9,7 @@ const form = $('#chat-form');
 const questionInput = $('#question');
 const submitBtn = form.querySelector('button[type="submit"]');
 
-let schema = null;
+let schemas = null;
 
 apiKeyInput.value = localStorage.getItem('anthropic_api_key') || '';
 apiKeyInput.addEventListener('input', () => {
@@ -29,9 +29,14 @@ async function boot() {
     await initDuckDB();
     setStatus('Fetching Starlink catalog...');
     await loadStarlinkData();
-    schema = await getSchema();
+    setStatus('Registering Ookla speedtest view (S3 parquet)...');
+    await setupSpeedtestView();
+    schemas = await getSchemas();
     const n = await rowCount();
-    setStatus(`Ready — ${n.toLocaleString()} Starlink rows loaded.`, 'ready');
+    setStatus(
+      `Ready - ${n.toLocaleString()} Starlink rows local, Ookla Q4 2024 speedtest tiles via S3.`,
+      'ready'
+    );
     questionInput.disabled = false;
     submitBtn.disabled = false;
     questionInput.focus();
@@ -151,7 +156,7 @@ form.addEventListener('submit', async (e) => {
   const placeholder = makeSpinnerMessage();
 
   try {
-    const sql = await questionToSQL({ apiKey, question, schema });
+    const sql = await questionToSQL({ apiKey, question, schemas });
     const result = await runSQL(sql);
     replaceWithResult(placeholder, sql, result);
   } catch (err) {

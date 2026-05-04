@@ -3,6 +3,12 @@ import * as duckdb from '@duckdb/duckdb-wasm';
 let db = null;
 let conn = null;
 
+// Q4 2024 fixed broadband Ookla parquet. Hosted on S3 with CORS open.
+// DuckDB-WASM uses HTTP range requests to fetch only the column chunks
+// each query needs, so the 360 MB file isn't downloaded in full.
+const OOKLA_URL =
+  'https://ookla-open-data.s3.amazonaws.com/parquet/performance/type=fixed/year=2024/quarter=4/2024-10-01_performance_fixed_tiles.parquet';
+
 export async function initDuckDB() {
   const bundles = duckdb.getJsDelivrBundles();
   const bundle = await duckdb.selectBundle(bundles);
@@ -13,17 +19,11 @@ export async function initDuckDB() {
   conn = await db.connect();
 }
 
-// Load the bundled Starlink TSV into a `starlink` table.
-// Columns are taken from McDowell's GCAT — we keep the most useful subset
-// and rename them to friendlier names so the LLM can reason about them.
+// Local-bundled Starlink table from McDowell GCAT.
 export async function loadStarlinkData() {
   const url = new URL('/starlink.tsv', window.location.href).toString();
   const res = await fetch(url);
   const text = await res.text();
-  await db.registerFileText('starlink.tsv', text);
-
-  // Column 0 is "#JCAT" — we strip the leading # so DuckDB doesn't treat the
-  // header line as a comment. Easiest path: rewrite once and re-register.
   const cleaned = text.replace(/^#JCAT/, 'JCAT');
   await db.registerFileText('starlink_clean.tsv', cleaned);
 
@@ -36,9 +36,6 @@ export async function loadStarlinkData() {
       all_varchar = true);
   `);
 
-  // Project a friendly view with parsed dates and numeric columns.
-  // McDowell's date format is "YYYY Mon DD" (e.g. "2018 Feb 22"); some have
-  // trailing time/uncertainty markers we strip first.
   await conn.query(`
     CREATE OR REPLACE TABLE starlink AS
     SELECT
@@ -51,7 +48,7 @@ export async function loadStarlinkData() {
       State                                                     AS state,
       Manufacturer                                              AS manufacturer,
       Bus                                                       AS bus,
-      Status                                                    AS status,  -- R=reentered, O=on-orbit, etc.
+      Status                                                    AS status,
       try_strptime(trim(LDate), '%Y %b %e')                     AS launch_date,
       try_strptime(trim(regexp_replace(DDate, '\\?', '')), '%Y %b %e')
                                                                 AS decay_date,
@@ -63,14 +60,23 @@ export async function loadStarlinkData() {
     FROM raw
     WHERE upper(Name) LIKE 'STARLINK%' OR upper(PLName) LIKE 'STARLINK%';
   `);
+  await conn.query('DROP TABLE raw;');
 }
 
-export async function getSchema() {
-  const result = await conn.query(`DESCRIBE starlink`);
-  return result.toArray().map((r) => ({
-    column: r.column_name,
-    type: r.column_type
-  }));
+// Remote Ookla speedtest table - nothing is downloaded until a query runs.
+export async function setupSpeedtestView() {
+  await conn.query(
+    `CREATE OR REPLACE VIEW speedtest AS SELECT * FROM read_parquet('${OOKLA_URL}');`
+  );
+}
+
+export async function getSchemas() {
+  const star = await conn.query('DESCRIBE starlink');
+  const spd = await conn.query('DESCRIBE speedtest');
+  return {
+    starlink: star.toArray().map((r) => ({ column: r.column_name, type: r.column_type })),
+    speedtest: spd.toArray().map((r) => ({ column: r.column_name, type: r.column_type }))
+  };
 }
 
 export async function runSQL(sql) {
@@ -81,6 +87,6 @@ export async function runSQL(sql) {
 }
 
 export async function rowCount() {
-  const r = await conn.query(`SELECT COUNT(*) AS n FROM starlink`);
+  const r = await conn.query('SELECT COUNT(*) AS n FROM starlink');
   return Number(r.toArray()[0].n);
 }

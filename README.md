@@ -1,17 +1,21 @@
 # DuckDB Query Chat
 
-Ask plain-English questions about every Starlink satellite ever launched. Claude turns each question into SQL, [DuckDB-WASM](https://duckdb.org/docs/api/wasm/overview) runs it against the data — all in your browser. No backend.
+Ask plain-English questions about two datasets, served as one chat box. Claude turns each question into SQL, [DuckDB-WASM](https://duckdb.org/docs/api/wasm/overview) runs it in your browser. No backend.
 
-The dataset is Jonathan McDowell's [General Catalog of Artificial Space Objects](https://planet4589.org/space/gcat/), filtered to ~12,000 Starlink rows.
+Two tables, two access patterns:
+
+- `starlink` (local): Jonathan McDowell's [General Catalog of Artificial Space Objects](https://planet4589.org/space/gcat/), filtered to ~12,000 Starlink rows. Bundled in the repo.
+- `speedtest` (remote): [Ookla Open Data](https://registry.opendata.aws/speedtest-global-performance/) Q4 2024 fixed-broadband tiles, ~3 million rows. Streamed directly from S3 parquet via HTTP range requests, no download step.
 
 ## How it works
 
 1. On page load, DuckDB-WASM boots in a Web Worker.
-2. The bundled `public/starlink.tsv` is loaded into a `starlink` table with parsed dates and numeric columns.
-3. You type a question. The page POSTs it to `api.anthropic.com` with the table schema + a few-shot system prompt (cached after the first call) and asks Claude Sonnet 4.6 to emit a single DuckDB query.
-4. The returned SQL is executed in-browser via DuckDB-WASM. Results render as a table.
+2. `public/starlink.tsv` (3.5 MB, bundled) is loaded into a `starlink` table with parsed dates and numeric columns.
+3. A `speedtest` view is registered against the Ookla S3 parquet URL. Nothing downloads until a query touches it; then DuckDB-WASM uses HTTP range requests to fetch just the needed column chunks (the file is 360 MB, but a typical aggregate query reads single-digit MB).
+4. You type a question. The page POSTs it to `api.anthropic.com` with both schemas plus a few-shot system prompt (cached after the first call) and asks Claude Sonnet 4.6 to emit a single DuckDB query against whichever table fits.
+5. The returned SQL is executed in-browser via DuckDB-WASM. Results render as a table.
 
-The Anthropic API key lives in `localStorage` and is sent only to `api.anthropic.com`. The dataset never leaves the browser.
+The Anthropic API key lives in `localStorage` and is sent only to `api.anthropic.com`. The Starlink data never leaves the browser; the Ookla data is fetched from a public S3 bucket directly into the browser, never touching any server you control.
 
 ## Run locally
 
@@ -32,11 +36,19 @@ Outputs a static site to `dist/`. Drop it on any static host — Cloudflare Page
 
 ## Things to ask
 
+Starlink (local table, instant):
 - _how many Starlinks are still in orbit?_
 - _decay rate by year since 2020_
 - _average operational lifetime in days_
 - _top 10 launches by satellite count_
 - _which orbital shells have the most active satellites?_
+
+Speedtest (S3 parquet, first hit ~5 s, subsequent queries fast):
+- _median fixed-broadband download speed in Q4 2024_
+- _average latency weighted by tests_
+- _top 10 tiles by download speed with at least 100 tests_
+
+Ookla open data has no ISP column, so you can't filter to Starlink users. It's geographic broadband performance, included here to show the same chat box working against a remote parquet without any download step.
 
 ## Files
 
@@ -44,8 +56,8 @@ Outputs a static site to `dist/`. Drop it on any static host — Cloudflare Page
 |---|---|
 | `index.html` | Single page with API key input and chat UI |
 | `src/main.js` | Boot, chat loop, table rendering |
-| `src/duckdb.js` | DuckDB-WASM init + Starlink table setup |
-| `src/llm.js` | Anthropic API call (NL → SQL) |
+| `src/duckdb.js` | DuckDB-WASM init, Starlink table setup, Ookla speedtest view |
+| `src/llm.js` | Anthropic API call (NL to SQL) with both schemas in the system prompt |
 | `public/starlink.tsv` | Bundled catalog snapshot, ~3.5 MB |
 
 ## Caveats

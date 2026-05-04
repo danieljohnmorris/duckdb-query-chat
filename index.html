@@ -44,19 +44,28 @@
           <button type="submit" disabled>Ask</button>
         </form>
         <div id="examples">
-          <strong>Try:</strong>
+          <strong>Try (Starlink, local):</strong>
           <button type="button" class="example">how many Starlinks are still in orbit?</button>
           <button type="button" class="example">decay rate by year since 2020</button>
           <button type="button" class="example">average operational lifetime in days</button>
           <button type="button" class="example">top 10 launches by satellite count</button>
+          <br />
+          <strong>Try (Ookla speedtest, S3):</strong>
+          <button type="button" class="example">median fixed-broadband download speed in Q4 2024</button>
+          <button type="button" class="example">average latency weighted by tests</button>
+          <button type="button" class="example">top 10 tiles by download speed with at least 100 tests</button>
         </div>
       </section>
     </main>
 
     <footer>
       <p>
-        Source: <a href="https://planet4589.org/space/gcat/" target="_blank" rel="noopener">Jonathan McDowell's General Catalog of Artificial Space Objects</a>
-        (filtered to Starlink, ~12k rows). Engine: DuckDB-WASM. Model: Claude Sonnet 4.6.
+        Sources:
+        <a href="https://planet4589.org/space/gcat/" target="_blank" rel="noopener">Jonathan McDowell's GCAT</a>
+        (Starlink subset, ~12k rows, bundled);
+        <a href="https://registry.opendata.aws/speedtest-global-performance/" target="_blank" rel="noopener">Ookla Open Data</a>
+        (Q4 2024 fixed-broadband tiles, ~3M rows, S3 parquet via HTTP range requests).
+        Engine: DuckDB-WASM. Model: Claude Sonnet 4.6.
         Code: <a href="https://github.com/danieljohnmorris/duckdb-query-chat" target="_blank" rel="noopener">github.com/danieljohnmorris/duckdb-query-chat</a>.
       </p>
     </footer>
